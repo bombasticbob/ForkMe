@@ -259,7 +259,6 @@ typedef DWORD WB_THREAD;
   * This 'typedef' refers to the entry function prototype for a thread entry point
 **/
 typedef void *(*WB_THREAD_PROC)(void *pParam);
-//typedef DWORD (WINAPI *WB_THREAD_PROC)( LPVOID lpParam );
 
 /** \brief PROC ADDRESS equivalent
   *
@@ -414,21 +413,6 @@ char * WBTempFile0(const char *szExt);
 char * WBTempFile(const char *szExt);
 
 
-/** \brief Run an application asynchronously
-  *
-  * \param szAppName A const pointer to a character string containing the path to the application
-  * \returns A valid process ID or process handle, depending upon the operating system.  On error it returns WB_INVALID_FILE_HANDLE
-  *
-  * Use this function to spawn an asynchronous process.  The function returns an invalid process ID
-  * or process handle on error.  If the process ID is an allocated resource, the caller must free it.
-  * Each additional parameter passed to this function is a parameter that is to be passed to the program.
-  * The final parameter in the list must be NULL, so any call to this function will need to have at
-  * least 2 parameters.
-  *
-  * Header File:  platform_helper.h
-**/
-WB_PROCESS_ID WBRunAsync(const char *szAppName, ...);
-
 /** \brief Check on a running process, and return its state, and optionally the exit code
   *
   * \param idProcess A WB_PROCESS_ID for the running process
@@ -448,29 +432,98 @@ WB_PROCESS_ID WBRunAsync(const char *szAppName, ...);
   * within the loop to avoid 'maxing out' the CPU utilization, which would very likely use up more electricity
   * than a more efficient wait state.
   *
-  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeV()
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
 int WBGetProcessState(WB_PROCESS_ID idProcess, WB_INT32 *pExitCode);
 
-/** \brief Run an application synchronously, returning 'stdout' output in a character buffer.
+/** \brief Run an application asynchronously
+  *
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \returns A valid process ID or process handle, depending upon the operating system.
+  *
+  * Use this function to spawn an asynchronous process.  The function returns an invalid process ID
+  * or process handle on error.  If the process ID is an allocated resource, the caller must free it.
+  *
+  * Each additional parameter passed to this function is a parameter that is to be passed to the program.
+  * The final parameter in the list must be NULL, so any call to this function will need to have at
+  * least 2 parameters.
+  *
+  * On error this function returns WB_INVALID_FILE_HANDLE
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
+**/
+WB_PROCESS_ID WBRunAsync(const char *szAppName, ...);
+
+/** \brief Run an application asynchronously
+  *
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \param argc The integer count of arguments to pass on exec (including the name (or NULL) as argv[0])
+  * \param argv An array of character pointers to be used as command line arguments.
+  * \returns A valid process ID or process handle, depending upon the operating system.
+  *
+  * Use this function to spawn an asynchronous process.  The function returns an invalid process ID
+  * or process handle on error.  If the process ID is an allocated resource, the caller must free it.
+  *
+  * Each parameter passed to this function in argc and argv is passed to the program as its argc and argv.
+  *
+  * On error this function returns WB_INVALID_FILE_HANDLE
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
+**/
+WB_PROCESS_ID WBRunAsyncArg(const char *szAppName, int argc, char *argv[]);
+
+/** \ingroup process
+  * \brief Run an application synchronously, returning 'stdout' output in a character buffer.
   *
   * \param szAppName A const pointer to a character string containing the path to the application
   * \returns A WBAlloc() pointer to a buffer containing the 'stdout' output from the application, or NULL on error.
   *
   * Use this function to run an external process and capture its output.  This function will ignore the
-  * error return code from the program, so if this information is necessary, you should write a different
-  * function (based on this one) using 'WBRunAsync' and a wait loop, etc. that checks the application's
-  * return value on exit.
+  * error return code from the program, so if this information is necessary, see WBRunResult2() or
+  * write a similar funtion (based on this one) that checks the error code.
+  *
   * Each additional parameter passed to this function is a parameter that is to be passed to the program.
   * The final parameter in the list must be NULL, so any call to this function will need to have at
   * least 2 parameters.
+  *
   * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().
   *
-  * Header File:  platform_helper.h
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
 char * WBRunResult(const char *szAppName, ...);
 
-/** \brief Run an application synchronously, returning 'stdout' output in a character buffer unless return code != 0
+/** \ingroup process
+  * \brief Run an application synchronously, returning 'stdout' output in a character buffer.
+  *
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \param argc The integer count of arguments to pass on exec (including the name (or NULL) as argv[0])
+  * \param argv An array of character pointers to be used as command line arguments.
+  * \returns A WBAlloc() pointer to a buffer containing the 'stdout' output from the application, or NULL on error.
+  *
+  * Use this function to run an external process and capture its output.  This function will ignore the
+  * error return code from the program, so if this information is necessary, see WBRunResultArg2() or
+  * writwe a similar funtion (based on this one) that checks the error code.
+  *
+  * Each parameter passed to this function in argc and argv is passed to the program as its argc and argv.
+  *
+  * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
+**/
+char * WBRunResultArg(const char *szAppName, int argc, char *argv[]);
+
+/** \ingroup process
+  * \brief Run an application synchronously, returning 'stdout' output in a character buffer unless return code != 0
   *
   * \param szAppName A const pointer to a character string containing the path to the application
   * \returns A WBAlloc() pointer to a buffer containing the 'stdout' output from the application, or NULL on error.
@@ -481,13 +534,37 @@ char * WBRunResult(const char *szAppName, ...);
   * Each additional parameter passed to this function is a parameter that is to be passed to the program.
   * The final parameter in the list must be NULL, so any call to this function will need to have at
   * least 2 parameters.
+  *
   * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().
   *
-  * Header File:  platform_helper.h
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
 char * WBRunResult2(const char *szAppName, ...);
 
-/** \brief Run an application synchronously, supplying an input buffer and buffer length for 'stdin', and returning 'stdout' output in a character buffer.
+/** \brief Run an application synchronously, returning 'stdout' output in a character buffer unless return code != 0
+  *
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \param argc The integer count of arguments to pass on exec (including the name (or NULL) as argv[0])
+  * \param argv An array of character pointers to be used as command line arguments.
+  * \returns A WBAlloc() pointer to a buffer containing the 'stdout' output from the application, or NULL on error.
+  *
+  * Use this function to run an external process and capture its output.  This function will check the
+  * error return code from the program, returning NULL if it is non-zero.
+  *
+  * Each parameter passed to this function in argc and argv is passed to the program as its argc and argv.
+  *
+  * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
+**/
+char * WBRunResultArg2(const char *szAppName, int argc, char *argv[]);
+
+/** \ingroup process
+  * \brief Run an application synchronously, supplying an input buffer and buffer length for 'stdin', and returning 'stdout' output in a character buffer.
   *
   * \param pStdin A const pointer to a binary buffer containing the input for piped data.
   * \param cbStdin An integer containing the length of the buffer pointed to by 'pStdin'
@@ -502,11 +579,37 @@ char * WBRunResult2(const char *szAppName, ...);
   * least 2 parameters.
   * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().
   *
-  * Header File:  platform_helper.h
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
 char * WBRunResult3(const void * pStdin, int cbStdin, const char *szAppName, ...);
 
-/** \brief Run an application synchronously, supplying an input buffer for 'stdin', and returning 'stdout' output in a character buffer.
+/** \brief Run an application synchronously, supplying an input buffer and buffer length for 'stdin', and returning 'stdout' output in a character buffer.
+  *
+  * \param pStdin A const pointer to a binary buffer containing the input for piped data.
+  * \param cbStdin An integer containing the length of the buffer pointed to by 'pStdin'
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \returns A WBAlloc() pointer to a buffer containing the 'stdout' output from the application, or NULL on error.
+  *
+  * Use this function to run an external process and capture its output.  This function will check the
+  * error return code from the program, returning NULL if it is non-zero.
+  *
+  * Each parameter passed to this function in argc and argv is passed to the program as its argc and argv.
+  *
+  * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().
+  *
+  * Header File:  platform_helper.h
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
+**/
+char * WBRunResultArg3(const void * pStdin, int cbStdin, const char *szAppName, int argc, char *argv[]);
+
+
+/** \ingroup process
+  * \brief Run an application synchronously, supplying an input buffer for 'stdin', and returning 'stdout' output in a character buffer.
   *
   * \param szStdInBuf A const pointer to 0-byte terminated string/buffer containing the input for piped data.
   * \param szAppName A const pointer to a character string containing the path to the application
@@ -524,14 +627,46 @@ char * WBRunResult3(const void * pStdin, int cbStdin, const char *szAppName, ...
   *
   * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().\n
   *
-  * To create simple piped output, pass the result of the previous 'WBRunResult' or 'WBRunResultWithInput()' as the
+  * To create simple piped output, without re-directing stdout and stdin for each simultaneously running
+  * application, pass the result of the previous 'WBRunResult' or 'WBRunResultWithInput()' as the
   * 'szStdInBuf' parameter to a subsequent 'WBRunResultWithInput()' call.
   *
-  * Header File:  platform_helper.h
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
 char * WBRunResultWithInput(const char *szStdInBuf, const char *szAppName, ...);
 
-/** \brief Run an application asynchronously, specifying file handles for STDIN, STDOUT, and STDERR
+/** \brief Run an application synchronously, supplying an input buffer for 'stdin', and returning 'stdout' output in a character buffer.
+  *
+  * \param szStdInBuf A const pointer to 0-byte terminated string/buffer containing the input for piped data.
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \param argc The integer count of arguments to pass on exec (including the name (or NULL) as argv[0])
+  * \param argv An array of character pointers to be used as command line arguments.
+  * \returns A WBAlloc() pointer to a buffer containing the 'stdout' output from the application.
+  *
+  * Use this function to run an external process, providing a buffer that contains data to be sent to the
+  * applications 'stdin', and in the process, capture its output.  This function will ignore the
+  * error return code from the program, so if this information is necessary, you should write a different
+  * function (based on this one) using 'WBRunAsync' and a wait loop, etc. that checks the application's
+  * return value on exit.
+  *
+  * Each parameter passed to this function in argc and argv is passed to the program as its argc and argv.
+  *
+  * On error this function returns a NULL value.  Any non-NULL value must be 'free'd by the caller using WBFree().\n
+  *
+  * To create simple piped output, without re-directing stdout and stdin for each simultaneously running
+  * application, pass the result of the previous 'WBRunResult' or 'WBRunResultWithInput()' as the
+  * 'szStdInBuf' parameter to a subsequent 'WBRunResultWithInput()' call.
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
+**/
+char * WBRunResultWithInputArg(const char *szStdInBuf, const char *szAppName, int argc, char *argv[]);
+
+/** \ingroup process
+  * \brief Run an application asynchronously, specifying file handles for STDIN, STDOUT, and STDERR
   *
   * \param hStdIn A WB_FILE_HANDLE for STDIN, or WB_INVALID_FILE_HANDLE
   * \param hStdOut A WB_FILE_HANDLE for STDOUT, or WB_INVALID_FILE_HANDLE
@@ -555,12 +690,47 @@ char * WBRunResultWithInput(const char *szStdInBuf, const char *szAppName, ...);
   * You can monitor 'WB_PROCESS_ID' to find out if the process is running.  Additionally, you can use
   * the output of hStdOut and hStdErr by re-directing them to anonymous pipes and monitoring their activity.
   *
-  * Header File:  platform_helper.h
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
 WB_PROCESS_ID WBRunAsyncPipe(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_FILE_HANDLE hStdErr,
                              const char *szAppName, ...);
 
-/** \brief Run an application asynchronously, specifying file handles for STDIN, STDOUT, and STDERR, using a va_list for the program's parameters
+/** \brief Run an application asynchronously, specifying file handles for STDIN, STDOUT, and STDERR
+  *
+  * \param hStdIn A WB_FILE_HANDLE for STDIN, or WB_INVALID_FILE_HANDLE
+  * \param hStdOut A WB_FILE_HANDLE for STDOUT, or WB_INVALID_FILE_HANDLE
+  * \param hStdErr A WB_FILE_HANDLE for STDERR, or WB_INVALID_FILE_HANDLE.  This can be the same handle as hStdErr, though interleaved output may not occur as expected.
+  * \param szAppName A const pointer to a character string containing the path to the application
+  * \param argc The integer count of arguments to pass on exec (including the name (or NULL) as argv[0])
+  * \param argv An array of character pointers to be used as command line arguments.
+  * \returns A valid process ID or process handle, depending upon the operating system.  On error, it returns WB_INVALID_FILE_HANDLE
+  *
+  * Use this function to spawn an asynchronous process in which you want to track STDIN, STDOUT,
+  * and/or STDERR.  The function returns an invalid process ID or process handle
+  * on error.  If the process ID is an allocated resource, the caller must free it.
+  *
+  * Each parameter passed to this function in argc and argv is passed to the program as its argc and argv.\n
+  * \n
+  * If you do not want to re-direct a file handle, pass 'WB_INVALID_FILE_HANDLE' for its value.  It is
+  * also possible to pass the SAME file handle for hStdIn, hStdOut, and hStdErr provided that it has
+  * the correct read/write access available.  File handles passed to this function will be duplicated,
+  * but not closed.  It is safe (and prudent) to close the original file handles immediately after calling this
+  * function.\n
+  * \n
+  * You can monitor 'WB_PROCESS_ID' to find out if the process is running.  Additionally, you can use
+  * the output of hStdOut and hStdErr by re-directing them to anonymous pipes and monitoring their activity.
+  *
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeV()
+**/
+WB_PROCESS_ID WBRunAsyncPipeArg(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_FILE_HANDLE hStdErr,
+                                const char *szAppName, int argc, char *argv[]);
+
+/** \ingroup process
+  * \brief Run an application asynchronously, specifying file handles for STDIN, STDOUT, and STDERR, using a va_list for the program's parameters
   *
   * \param hStdIn A WB_FILE_HANDLE for STDIN, or WB_INVALID_FILE_HANDLE
   * \param hStdOut A WB_FILE_HANDLE for STDOUT, or WB_INVALID_FILE_HANDLE
@@ -587,12 +757,24 @@ WB_PROCESS_ID WBRunAsyncPipe(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_F
   * you need to write a customized version of one of the process control functions.  A typical example might
   * be the use of stderr rather than stdout for WBRunResult().
   *
-  * Header File:  platform_helper.h
+  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *
+  * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg()
 **/
 WB_PROCESS_ID WBRunAsyncPipeV(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_FILE_HANDLE hStdErr,
                               const char *szAppName, va_list va);
 
 
+
+
+///////////////////////////////////////////////////////////////////////
+//   ____  _   _    _    ____  _____ ____    _     ___ ____ ____     //
+//  / ___|| | | |  / \  |  _ \| ____|  _ \  | |   |_ _| __ ) ___|    //
+//  \___ \| |_| | / _ \ | |_) |  _| | | | | | |    | ||  _ \___ \    //
+//   ___) |  _  |/ ___ \|  _ <| |___| |_| | | |___ | || |_) |__) |   //
+//  |____/|_| |_/_/   \_\_| \_\_____|____/  |_____|___|____/____/    //
+//                                                                   //
+///////////////////////////////////////////////////////////////////////
 
 /** \brief Loads a shared library, DLL, module, or whatever you call it on your operating system
   *
@@ -667,6 +849,15 @@ WB_PROCADDRESS WBGetProcAddress(WB_MODULE hModule, const char *szProcName);
 **/
 void * WBGetDataAddress(WB_MODULE hModule, const char *szDataName);
 
+
+//////////////////////////////////////////////////////
+//   _____ _   _ ____  _____    _    ____  ____     //
+//  |_   _| | | |  _ \| ____|  / \  |  _ \/ ___|    //
+//    | | | |_| | |_) |  _|   / _ \ | | | \___ \    //
+//    | | |  _  |  _ <| |___ / ___ \| |_| |___) |   //
+//    |_| |_| |_|_| \_\_____/_/   \_\____/|____/    //
+//                                                  //
+//////////////////////////////////////////////////////
 
 /** \brief Allocate 'thread local' storage
   *
@@ -790,7 +981,6 @@ void WBThreadClose(WB_THREAD hThread);
 
 
 // CONDITIONS AND OTHER SYNC OBJECTS
-
 
 /** \brief Create a signallable condition
   *
